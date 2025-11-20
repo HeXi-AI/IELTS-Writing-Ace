@@ -1,0 +1,5 @@
+{
+  "name": "IELTS Writing Ace",
+  "description": "A professional IELTS writing assistant that scores and analyzes your essays based on official criteria using Gemini AI.",
+  "requestFramePermissions": []
+}
