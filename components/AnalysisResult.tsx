@@ -1,5 +1,4 @@
-
-import React from 'react';
+import React, { ReactElement } from 'react';
 import { IELTSAnalysisResult, CriterionScore } from '../types';
 import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Tooltip } from 'recharts';
 import { AlertCircle, CheckCircle, BookOpen, Activity, Lightbulb, XCircle, MinusCircle, AlignLeft, ArrowRight } from 'lucide-react';
@@ -21,7 +20,7 @@ const CriterionCard: React.FC<{
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className={`p-2 rounded-lg ${colorClass} bg-opacity-10`}>
-            {React.cloneElement(icon as React.ReactElement, { className: `w-6 h-6 ${colorClass.replace('bg-', 'text-')}` })}
+            {React.cloneElement(icon as ReactElement<any>, { className: `w-6 h-6 ${colorClass.replace('bg-', 'text-')}` })}
           </div>
           <h3 className="font-bold text-lg text-slate-800">{title}</h3>
         </div>

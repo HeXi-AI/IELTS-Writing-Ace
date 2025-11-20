@@ -2,9 +2,6 @@
 import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { IELTSAnalysisResult, IELTSTaskType, Attachment } from "../types";
 
-const apiKey = process.env.API_KEY;
-const ai = new GoogleGenAI({ apiKey });
-
 // Schema definition for the structured output
 const analysisSchema: Schema = {
   type: Type.OBJECT,
@@ -77,9 +74,15 @@ export const analyzeEssay = async (
   questionText: string,
   questionFile: Attachment | null,
   essayText: string,
-  essayFile: Attachment | null
+  essayFile: Attachment | null,
+  userApiKey: string
 ): Promise<IELTSAnalysisResult> => {
   try {
+    if (!userApiKey) {
+      throw new Error("API Key is missing. Please add your API Key in Settings.");
+    }
+
+    const ai = new GoogleGenAI({ apiKey: userApiKey });
     const modelId = "gemini-2.5-flash";
     
     // Construct the prompt parts

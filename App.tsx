@@ -1,17 +1,22 @@
 
 import React, { useState } from 'react';
-import { PenTool, Book, Loader2, Send, AlignLeft, Layout, Sparkles } from 'lucide-react';
+import { PenTool, Book, Loader2, Send, AlignLeft, Layout, Sparkles, LogOut, Settings, AlertTriangle } from 'lucide-react';
 import { IELTSTaskType, AnalysisState, Attachment } from './types';
-import { analyzeEssay } from './services/geminiService';
+import { analyzeEssay } from './services/aiService';
 import AnalysisResult from './components/AnalysisResult';
 import FileUploader from './components/FileUploader';
 import ExampleLibrary from './components/ExampleLibrary';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import AuthScreen from './components/AuthScreen';
+import SettingsModal from './components/SettingsModal';
 
 type ViewMode = 'analyze' | 'examples';
 
-const App: React.FC = () => {
+const MainContent: React.FC = () => {
+  const { user, logout } = useAuth();
   const [view, setView] = useState<ViewMode>('analyze');
   const [taskType, setTaskType] = useState<IELTSTaskType>(IELTSTaskType.TASK_2);
+  const [showSettings, setShowSettings] = useState(false);
   
   // Question State
   const [question, setQuestion] = useState('');
@@ -37,16 +42,36 @@ const App: React.FC = () => {
     e.preventDefault();
     if (!isFormValid) return;
 
+    if (!user) return;
+
+    const provider = user.selectedProvider;
+    const apiKey = user.apiKeys[provider];
+
+    // Validate API Key presence for selected provider
+    if (!apiKey) {
+      setShowSettings(true);
+      setState({ ...state, error: `Please add your API Key for ${provider.toUpperCase()} in settings.` });
+      return;
+    }
+
     setState({ isLoading: true, result: null, error: null });
 
     try {
-      const data = await analyzeEssay(taskType, question, questionFile, essay, essayFile);
+      const data = await analyzeEssay(
+        provider, 
+        taskType, 
+        question, 
+        questionFile, 
+        essay, 
+        essayFile, 
+        apiKey
+      );
       setState({ isLoading: false, result: data, error: null });
-    } catch (err) {
+    } catch (err: any) {
       setState({
         isLoading: false,
         result: null,
-        error: "Failed to analyze the essay. Please try again, check your internet, or ensure your file size is not too large.",
+        error: err.message || "Failed to analyze. Please check your API Key and connection.",
       });
     }
   };
@@ -59,9 +84,18 @@ const App: React.FC = () => {
     setEssayFile(null);
   };
 
+  if (!user) {
+    return <AuthScreen />;
+  }
+
+  // Determine prompt for API key button
+  const currentKeyExists = !!user.apiKeys[user.selectedProvider];
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-indigo-100 selection:text-indigo-900 font-sans">
       
+      <SettingsModal isOpen={showSettings} onClose={() => setShowSettings(false)} />
+
       {/* Header */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50 bg-opacity-90 backdrop-blur-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -71,7 +105,7 @@ const App: React.FC = () => {
               <PenTool className="w-5 h-5 text-white" />
             </div>
             <h1 className="hidden sm:block text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-violet-600">
-              IELTS Writing Ace
+              IELTS Ace
             </h1>
           </div>
 
@@ -97,12 +131,33 @@ const App: React.FC = () => {
                }`}
              >
                <Sparkles className="w-4 h-4" />
-               Band 8.0 Examples
+               Examples
              </button>
           </div>
 
-          <div className="hidden md:flex items-center gap-2 text-sm font-medium text-slate-500">
-            <span className="bg-slate-100 px-3 py-1 rounded-full text-xs">v2.5 Flash</span>
+          <div className="flex items-center gap-3">
+            <div className="hidden md:flex flex-col items-end">
+              <span className="text-xs font-bold text-slate-700">{user.username}</span>
+              <span className="text-[10px] text-indigo-600 font-bold uppercase">{user.selectedProvider}</span>
+            </div>
+            
+            <div className="h-8 w-px bg-slate-200 mx-1"></div>
+
+            <button 
+              onClick={() => setShowSettings(true)}
+              className={`p-2 rounded-full transition-colors ${!currentKeyExists ? 'bg-red-100 text-red-600 animate-pulse' : 'hover:bg-slate-100 text-slate-500'}`}
+              title="Settings"
+            >
+              <Settings className="w-5 h-5" />
+            </button>
+            
+            <button 
+              onClick={logout}
+              className="p-2 hover:bg-red-50 text-slate-500 hover:text-red-600 rounded-full transition-colors"
+              title="Log Out"
+            >
+              <LogOut className="w-5 h-5" />
+            </button>
           </div>
         </div>
       </header>
@@ -119,8 +174,13 @@ const App: React.FC = () => {
           <>
             {state.error && (
               <div className="mb-8 bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-xl flex items-center gap-3 animate-fade-in shadow-sm">
-                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse flex-shrink-0"></div>
+                <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0" />
                 {state.error}
+                {(state.error.includes("Key") || state.error.includes("settings")) && (
+                   <button onClick={() => setShowSettings(true)} className="text-sm font-bold underline ml-auto whitespace-nowrap">
+                     Fix Settings
+                   </button>
+                )}
               </div>
             )}
 
@@ -133,7 +193,7 @@ const App: React.FC = () => {
                   </div>
                 </div>
                 <div className="text-center space-y-2">
-                  <h3 className="text-2xl font-bold text-slate-800">Analyzing your writing...</h3>
+                  <h3 className="text-2xl font-bold text-slate-800">Analyzing via {user.selectedProvider.toUpperCase()}...</h3>
                   <p className="text-slate-500">Counting words, checking grammar, and simulating examiner scoring.</p>
                 </div>
               </div>
@@ -146,8 +206,16 @@ const App: React.FC = () => {
                     Your Personal <span className="text-indigo-600">IELTS Examiner</span>
                   </h2>
                   <p className="text-lg text-slate-600 leading-relaxed">
-                    Get an instant, accurate band score with detailed feedback on your Task Response, Coherence, Vocabulary, and Grammar.
+                    Get an instant, accurate band score with detailed feedback. <br/>
+                    Currently powered by <span className="font-bold text-slate-800 uppercase">{user.selectedProvider}</span>.
                   </p>
+                  
+                  {!currentKeyExists && (
+                     <div className="mt-4 inline-flex items-center gap-2 bg-amber-50 text-amber-800 px-4 py-2 rounded-lg text-sm font-bold border border-amber-100">
+                       <AlertTriangle className="w-4 h-4" />
+                       Missing API Key for {user.selectedProvider}. Please configure settings.
+                     </div>
+                  )}
                 </div>
 
                 <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-200 overflow-hidden transition-shadow hover:shadow-2xl hover:shadow-indigo-100/50">
@@ -200,7 +268,7 @@ const App: React.FC = () => {
                         <div className="ml-8 space-y-4">
                           <FileUploader 
                             label="Upload Question Image"
-                            accept="image/*,application/pdf"
+                            accept="image/*" 
                             currentFile={questionFile}
                             onFileSelect={setQuestionFile}
                           />
@@ -247,8 +315,8 @@ const App: React.FC = () => {
 
                         <div className="ml-8 space-y-4">
                           <FileUploader 
-                            label="Upload Essay Photo/PDF"
-                            accept="image/*,application/pdf"
+                            label="Upload Essay Photo"
+                            accept="image/*"
                             currentFile={essayFile}
                             onFileSelect={setEssayFile}
                           />
@@ -281,7 +349,7 @@ const App: React.FC = () => {
                           </>
                         ) : (
                           <>
-                            <span>Get Band Score</span>
+                            <span>Get Score ({user.selectedProvider.toUpperCase()})</span>
                             <Send className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                           </>
                         )}
@@ -320,6 +388,14 @@ const App: React.FC = () => {
         )}
       </main>
     </div>
+  );
+};
+
+const App: React.FC = () => {
+  return (
+    <AuthProvider>
+      <MainContent />
+    </AuthProvider>
   );
 };
 

@@ -4,6 +4,16 @@ export enum IELTSTaskType {
   TASK_2 = 'Task 2 (General/Academic)'
 }
 
+export enum AIProvider {
+  GEMINI = 'gemini',
+  OPENAI = 'openai',
+  DEEPSEEK = 'deepseek',
+  KIMI = 'kimi', // Moonshot
+  GROK = 'grok', // xAI
+  QWEN = 'qwen', // Alibaba DashScope
+  GLM = 'glm'    // Zhipu AI
+}
+
 export interface CriterionScore {
   score: number;
   strengths: string[];
@@ -42,4 +52,17 @@ export interface AnalysisState {
   isLoading: boolean;
   result: IELTSAnalysisResult | null;
   error: string | null;
+}
+
+export interface User {
+  id: string;
+  username: string;
+  // Deprecated: apiKey?: string; 
+  apiKeys: Partial<Record<AIProvider, string>>;
+  selectedProvider: AIProvider;
+}
+
+export interface AuthState {
+  user: User | null;
+  isAuthenticated: boolean;
 }
